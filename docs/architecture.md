@@ -28,22 +28,28 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Implementation decisions
 
-Record your plan here before editing code.
-
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Implement React routes and UI states in `octofit-tracker/frontend/src`, using `src/api/client.ts` for all API URL construction and fetch behavior. Each route must show loading, empty, success, and accessible error/alert states.
+- Logic tier decision: Implement Express routes under `/api/` and keep validation and aggregation in explicit service functions in `octofit-tracker/backend/src/services`. Routes should translate known invalid input and missing records into deliberate 4xx responses rather than returning Mongoose cast errors or 500 responses.
+- Data tier decision: Define Mongoose-required fields in `octofit-tracker/backend/src/models`, use the shared database configuration, and keep seed records stable and idempotent in `src/scripts/seed.ts`. Seeding must preserve unrelated data and reconcile the demo user's team membership.
+- Activity tracking approach: First implement and validate the User, Team, and Activity schemas. Then add `GET /api/activities` and `POST /api/activities` services that validate ObjectIds and existing references, calculate positive points, set `occurredAt`, and return the created/listed records in API-shaped JSON.
+- Team management approach: Require team `name` and `mascot`, default `members` to an empty array, and expose list/create routes. Team creation should accept valid member ObjectIds, preserve `name` and `mascot`, and return deliberate 400 responses for missing or invalid input.
+- Leaderboard approach: Aggregate activity points by team, sort teams from highest to lowest total, and assign a 1-based rank. The API should return `teamName`, `totalPoints`, and `rank` for each entry.
+- Workout suggestions approach: Look up the user by email, derive a focus from fitness goal or recent activity, select matching Workout records, and include a reason for the first recommendation. Return a deliberate 404 or another 4xx response when the email has no matching user.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+Run the smallest data-to-presentation sequence below. Add no presentation implementation until the API contract is stable, and rerun the relevant build after the associated tests pass.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+1. Data tier: `npm run test:data --prefix octofit-tracker/backend`
+   - Red phase: missing required Mongoose fields or broken seed reconciliation means the model/schema implementation or `seed.ts` is incomplete.
+   - Green phase: all model validation cases and idempotent seed behavior pass.
+2. Logic tier: `npm run test:api --prefix octofit-tracker/backend`
+   - Red phase: `501`, empty leaderboard results, or missing workout reasons identify incomplete route/service behavior or invalid API responses.
+   - Green phase: activity/team validation and creation, leaderboard ordering, and workout matching all satisfy the API contract.
+3. Presentation tier: `npm test --prefix octofit-tracker/frontend`
+   - Red phase: routes showing "Implementation pending," missing rendered records, or absent loading/empty/error states indicate presentation or API-client work remains.
+   - Green phase: all routes render API data and accessible loading, empty, success, and error states.
+4. Backend build: `npm run build --prefix octofit-tracker/backend`
+   - Catches Express, Mongoose, and TypeScript type errors after the data and API tiers pass.
+5. Frontend build: `npm run build --prefix octofit-tracker/frontend`
+   - Catches React, routing, API-client, and TypeScript/Vite integration errors after the presentation tier passes.
